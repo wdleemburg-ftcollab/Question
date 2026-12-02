@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A quick question…</title>
+<style>
+:root{--bg:#fff1f5;--card:#fff;--ink:#2a1a22;--accent:#e11d62;--soft:#ffd6e4;--mute:#7a5f6b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1016;--card:#27171f;--ink:#fbeef3;--accent:#ff4d8d;--soft:#4a2335;--mute:#c9a6b5}}
+:root[data-theme="dark"]{--bg:#1a1016;--card:#27171f;--ink:#fbeef3;--accent:#ff4d8d;--soft:#4a2335;--mute:#c9a6b5}
+html{color-scheme:light dark;scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:var(--card);border-radius:24px;padding:32px 24px;max-width:420px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(225,29,98,.15)}
+h1{font-size:1.6rem;margin:.2em 0 .6em}
+.emoji{font-size:3rem}
+.btns{display:flex;gap:16px;justify-content:center;align-items:center;min-height:64px;margin-top:24px}
+button,.send{font:inherit;font-weight:700;border:0;border-radius:999px;padding:14px 28px;cursor:pointer}
+#yes{background:var(--accent);color:#fff;transition:transform .2s}
+#no{background:var(--soft);color:var(--ink);transition:left .25s,top .25s}
+#no.run{position:fixed;z-index:10}
+.hint{color:var(--mute);min-height:1.5em;margin-top:16px;font-size:.95rem}
+.hidden{display:none}
+.lbl{text-align:left;font-weight:700;margin:20px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--soft);color:var(--ink);padding:10px 16px;font-weight:600}
+.chip.on{background:var(--accent);color:#fff}
+.send{display:block;margin-top:24px;background:var(--accent);color:#fff;text-decoration:none;opacity:.4;pointer-events:none}
+.send.ready{opacity:1;pointer-events:auto}
+</style>
+</head>
+<body>
+<main class="card">
+  <section id="s1">
+    <div class="emoji">👀</div>
+    <h1>Do you want to work out or grab a drink with me?</h1>
+    <div class="btns">
+      <button id="yes">Yes 💖</button>
+      <button id="no">No</button>
+    </div>
+    <div class="hint" id="hint"></div>
+  </section>
+
+  <section id="s2" class="hidden">
+    <div class="emoji">🎉</div>
+    <h1>Yesss! Let’s plan something</h1>
+    <div class="lbl">What sounds fun?</div>
+    <div class="chips" id="act"></div>
+    <div class="lbl">Which day works for you?</div>
+    <div class="chips" id="date"></div>
+    <div class="lbl">What time?</div>
+    <div class="chips" id="time"></div>
+    <a class="send" id="send" target="_blank" rel="noopener">Send my choice 💌</a>
+  </section>
+</main>
+
+<script>
+// ===== Pas dit aan =====
+var PHONE = "31620228642";   // jouw nummer met landcode zonder +, bv. "31612345678"
+var ACTIVITIES = ["Work out 💪", "Grab a drink 🍹", "Both 😏"];
+var AVAILABLE = ["2026-12-08", "2026-12-10", "2026-12-15", "2026-12-17"]; // jouw vrije dagen
+var TIMES = ["18:00", "19:30"];
+// =======================
+
+var yes = document.getElementById("yes"), no = document.getElementById("no"), hint = document.getElementById("hint");
+var lines = ["Oops, missed 😏", "So close! But no.", "That button is shy.", "Try Yes instead 👀", "Really?", "You know you want to click Yes 😌"];
+var n = 0, scale = 1;
+
+function dodge(e){
+  if (e && e.preventDefault) e.preventDefault();
+  no.classList.add("run");
+  var w = no.offsetWidth, h = no.offsetHeight, yr = yes.getBoundingClientRect(), x, y, i = 0;
+  do {
+    x = 8 + Math.random() * (window.innerWidth - w - 16);
+    y = 8 + Math.random() * (window.innerHeight - h - 16);
+    i++;
+  } while (i < 20 && x < yr.right + 12 && x + w > yr.left - 12 && y < yr.bottom + 12 && y + h > yr.top - 12);
+  no.style.left = x + "px"; no.style.top = y + "px";
+  hint.textContent = lines[n % lines.length]; n++;
+  scale = Math.min(scale + 0.08, 1.6);
+  yes.style.transform = "scale(" + scale + ")";
+}
+["pointerenter", "pointerdown", "click"].forEach(function(t){ no.addEventListener(t, dodge); });
+no.addEventListener("touchstart", dodge, {passive:false});
+
+yes.addEventListener("click", function(){
+  document.getElementById("s1").classList.add("hidden");
+  document.getElementById("s2").classList.remove("hidden");
+  no.classList.add("hidden");
+});
+
+var sel = {act:"", date:"", time:""};
+function fmtDate(iso){
+  var d = new Date(iso + "T12:00:00");
+  return d.toLocaleDateString("en-GB", {weekday:"long", day:"numeric", month:"long"});
+}
+function chips(id, items, key, label){
+  var box = document.getElementById(id);
+  items.forEach(function(it){
+    var b = document.createElement("button");
+    b.className = "chip"; b.textContent = label ? label(it) : it;
+    b.onclick = function(){
+      sel[key] = it;
+      Array.prototype.forEach.call(box.children, function(c){ c.classList.remove("on"); });
+      b.classList.add("on"); update();
+    };
+    box.appendChild(b);
+  });
+}
+function update(){
+  var a = document.getElementById("send");
+  if (sel.act && sel.date && sel.time){
+    var msg = "Yes! I choose: " + sel.act + " on " + fmtDate(sel.date) + " at " + sel.time + " 😊";
+    a.href = "https://wa.me/" + PHONE + "?text=" + encodeURIComponent(msg);
+    a.classList.add("ready");
+  }
+}
+chips("act", ACTIVITIES, "act");
+chips("date", AVAILABLE, "date", fmtDate);
+chips("time", TIMES, "time");
+</script>
+</body>
+</html>
